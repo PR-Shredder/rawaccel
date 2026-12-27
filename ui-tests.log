@@ -1,0 +1,21 @@
+launch 1: 1937 ms, private memory 40 MB
+launch 2: 771 ms, private memory 40 MB
+launch 3: 710 ms, private memory 40 MB
+launch 4: 743 ms, private memory 40 MB
+launch 5: 720 ms, private memory 40 MB
+launch 6: 692 ms, private memory 40 MB
+launch 7: 710 ms, private memory 40 MB
+launch 8: 708 ms, private memory 40 MB
+startup 0: 938 ms
+startup 1: 244 ms
+warmup             Mcycles/s=973.7  chart paints/s=60.7  memory kept=1 KB  gc=4
+idle               Mcycles/s=23.3  chart paints/s=0.0  memory kept=0 KB  gc=3
+moving 1000/s      Mcycles/s=921.3  chart paints/s=58.7  memory kept=0 KB  gc=8
+minimized idle     Mcycles/s=12.8  chart paints/s=0.0  memory kept=0 KB  gc=2
+minimized moving   Mcycles/s=15.5  chart paints/s=0.0  memory kept=0 KB  gc=2
+idle               Mcycles/s=20.8  chart paints/s=0.0  memory kept=-38 KB  gc=2
+moving 1000/s      Mcycles/s=1003.4  chart paints/s=63.0  memory kept=0 KB  gc=9
+minimized idle     Mcycles/s=13.4  chart paints/s=0.0  memory kept=0 KB  gc=2
+minimized moving   Mcycles/s=17.2  chart paints/s=0.0  memory kept=0 KB  gc=2
+unapplied-changes check: 0.317199 ms
+process list: 0.61389 ms
