@@ -304,6 +304,7 @@ namespace grapher
                 Row("Mouse DPI", "Sets the scale of the charts. It doesn't change your mouse.", DpiBox),
                 Row("Polling rate", "In Hz. Sets the scale of the charts. It doesn't change your mouse.", PollRateBox),
                 Section("Mouse and files"),
+                Row("Test Raw Accel", "Checks that the driver runs your settings and changes your mouse's movement.", MakeButton("Run test", (s, e) => AccelGUI.TestDriver())),
                 Row("Mouse settings", "Set DPI, polling rate and profile per mouse, or turn Raw Accel off for one.", MakeButton("Open mouse settings", (s, e) => AccelGUI.DeviceMenuItem.PerformClick())),
                 Row("Backups", "Copies made before deleting, resetting or restoring. Bring one back with Import.", MakeButton("Open backups folder", (s, e) => OpenBackups())),
                 Section("Help"),

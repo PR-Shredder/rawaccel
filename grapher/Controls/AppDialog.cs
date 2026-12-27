@@ -74,6 +74,26 @@ namespace grapher.Controls
             }
         }
 
+        /// <summary>A message that keeps itself up to date until it is closed.</summary>
+        public static void Live(IWin32Window owner, string title, Func<string> message)
+        {
+            using (var dialog = new AppDialog(title, message()))
+            using (var timer = new Timer { Interval = 150 })
+            {
+                var label = dialog.Controls[0];
+                // Room for the longest text, so the window doesn't change size.
+                label.Height = Ui.Text.Height * 8;
+                dialog.AddButtons(("Close", DialogResult.Cancel, FlatButtonKind.Secondary));
+                timer.Tick += (s, e) =>
+                {
+                    var text = message();
+                    if (label.Text != text) label.Text = text;
+                };
+                timer.Start();
+                dialog.ShowDialog(owner);
+            }
+        }
+
         /// <summary>Asks before something that removes or replaces. Cancel has the focus, so Enter alone never confirms.</summary>
         public static bool Confirm(IWin32Window owner, string title, string message, string confirm)
         {

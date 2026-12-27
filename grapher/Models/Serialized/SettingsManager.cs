@@ -230,7 +230,7 @@ namespace grapher.Models.Serialized
         /// Runs driver writes one at a time in the background. The driver holds each write for a second, so when several
         /// arrive meanwhile only the newest is sent.
         /// </summary>
-        private void WriteToDriver(Action write)
+        internal void WriteToDriver(Action write)
         {
             lock (driverLock)
             {
