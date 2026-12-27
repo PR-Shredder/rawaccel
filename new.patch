@@ -189,3 +189,44 @@ index 7afc378..38b5a88 100644
                  RelativeMove?.Invoke(x, y);
              }
  
+diff --git a/grapher/Program.cs b/grapher/Program.cs
+index bd7d2f9..f29e1dc 100644
+--- a/grapher/Program.cs
++++ b/grapher/Program.cs
+@@ -1,5 +1,7 @@
+ ﻿using System;
+ using System.Globalization;
++using System.IO;
++using System.Runtime;
+ using System.Windows.Forms;
+ 
+ namespace grapher
+@@ -25,6 +27,19 @@ namespace grapher
+ 
+             AppDomain.CurrentDomain.UnhandledException += GlobalUnhandledExceptionHandler;
+ 
++            // Remembers which code a start needs, so the next start prepares it on another core.
++            try
++            {
++                var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RawAccel");
++                Directory.CreateDirectory(cache);
++                ProfileOptimization.SetProfileRoot(cache);
++                ProfileOptimization.StartProfile("startup");
++            }
++            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
++            {
++                // Only speed is lost.
++            }
++
+             Application.EnableVisualStyles();
+             Application.SetCompatibleTextRenderingDefault(false);
+             Application.Run(new RawAcceleration());
+@@ -35,7 +50,7 @@ namespace grapher
+         static void GlobalUnhandledExceptionHandler(object sender, UnhandledExceptionEventArgs e)
+         {
+             var ex = (Exception)e.ExceptionObject;
+-            System.IO.File.WriteAllText("error.log", ex.ToString());
++            File.WriteAllText("error.log", ex.ToString());
+             MessageBox.Show(ex.Message, "Error");
+         }
+     }
