@@ -741,6 +741,11 @@ namespace grapher.Models.Mouse
         /// <summary>Each relative move from the active mice, with left/up multipliers already removed.</summary>
         public event Action<double, double> RelativeMove;
 
+        /// <summary>Each relative move from any mouse as Windows received it, with the driver's tag.</summary>
+        public event Action<int, int, uint> Moved;
+
+        internal void ReportMove(int x, int y, uint tag) => Moved?.Invoke(x, y, tag);
+
         public void UpdateLastMove()
         {
             MouseData.Get(out var x, out var y);
@@ -754,6 +759,13 @@ namespace grapher.Models.Mouse
             _ = GetRawInputData(message.LParam, RawInputCommand.Input, out rawInput, ref size, Marshal.SizeOf(typeof(RAWINPUTHEADER)));
 
             bool relative = !rawInput.Data.Mouse.Flags.HasFlag(RawMouseFlags.MoveAbsolute);
+
+            // Moves made by software have no device and never pass through the driver.
+            if (relative && rawInput.Header.Device != IntPtr.Zero &&
+                (rawInput.Data.Mouse.LastX != 0 || rawInput.Data.Mouse.LastY != 0 || rawInput.Data.Mouse.ExtraInformation != 0))
+            {
+                ReportMove(rawInput.Data.Mouse.LastX, rawInput.Data.Mouse.LastY, rawInput.Data.Mouse.ExtraInformation);
+            }
 
             bool deviceMatch = false;
             foreach (var (handle, normalized) in SettingsManager.ActiveNormTaggedHandles)

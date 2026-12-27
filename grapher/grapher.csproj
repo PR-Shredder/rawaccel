@@ -131,6 +131,7 @@
     <Compile Include="Models\Charts\ChartState\XYTwoGraphState.cs" />
     <Compile Include="Models\Devices\DeviceDialogItem.cs" />
     <Compile Include="Models\Mouse\MouseData.cs" />
+    <Compile Include="Models\Mouse\DriverTest.cs" />
     <Compile Include="Models\Mouse\MouseWatcher.cs" />
     <Compile Include="Models\Mouse\SwipeAngle.cs" />
     <Compile Include="Models\Mouse\PointData.cs" />
@@ -196,6 +197,7 @@
     <Compile Include="Models\Serialized\ProfileLibrary.cs" />
     <Compile Include="Models\Serialized\SafeFile.cs" />
     <Compile Include="Models\AccelGUI.Profiles.cs" />
+    <Compile Include="Models\AccelGUI.Test.cs" />
     <Compile Include="Models\Serialized\SettingsManager.cs" />
     <Compile Include="Models\Theming\ColorScheme.cs" />
     <Compile Include="Models\Theming\Controls\ThemeableComboBox.cs">

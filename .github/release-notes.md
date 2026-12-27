@@ -15,6 +15,7 @@ The app isn't code-signed, so Windows may show a warning the first time you open
 - 15 themes
 - Rules that switch profile while a game or app is running
 - Angle page that measures how tilted your swipes are, and angle snapping
+- A test in Preferences that shows whether Raw Accel is changing your mouse's movement
 - History of applied settings, undo and redo, and automatic backups
 - Search, keyboard shortcuts and a Preferences page
 

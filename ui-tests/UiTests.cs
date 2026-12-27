@@ -52,6 +52,7 @@ static class UiTests
             Run("history", History);
             Run("on and off", OnOff);
             Run("mouse settings", MouseSettings);
+            Run("driver test", TestDriver);
             Run("search", Search);
             Run("themes", Themes);
             Run("window sizes", Sizes);
@@ -526,6 +527,56 @@ static class UiTests
         Check(opened, "mouse settings open");
         Same("Aim", Gui.ActiveName, "saving mouse settings keeps the profile in use");
         Wait(1300);
+    }
+
+    private static uint Tag(int x, int y) => (ushort)(short)x | (uint)(ushort)(short)y << 16;
+
+    private static void TestDriver()
+    {
+        // A pretend curve that leaves slow moves alone and doubles fast ones, moving left and up.
+        var test = new grapher.Models.Mouse.DriverTest();
+        for (int ms = 0; ms < 1000; ms++) test.Add(-3, -1, Tag(-3, -1), ms);
+        for (int ms = 5000; ms < 6000; ms++) test.Add(-60, -20, Tag(-30, -10), ms);
+        Same("1.00 2.00", $"{test.Result?.slow:0.00} {test.Result?.fast:0.00}", "slow and fast moves are compared");
+        test = new grapher.Models.Mouse.DriverTest();
+        for (int ms = 0; ms < 1000; ms++) test.Add(5, 5, 0, ms);
+        Check(test.Result == null && test.Untagged == 1000, "moves the driver didn't handle don't count");
+
+        // tag: whether the pretend driver handles the mouse.
+        string RunTest(bool tag, string shot)
+        {
+            string seen = null;
+            var began = DateTime.Now;
+            var feed = new Timer { Interval = 10 };
+            feed.Tick += (s, e) =>
+            {
+                var dialog = Application.OpenForms.OfType<AppDialog>().LastOrDefault();
+                if (dialog == null) return;
+                seen = dialog.Controls.OfType<Label>().First().Text;
+                for (int i = 0; i < 5; i++) Gui.MouseWatcher.ReportMove(6, 0, tag ? Tag(3, 0) : 0);
+                if (!seen.StartsWith("It works") && !seen.Contains("isn't changing") && (DateTime.Now - began).TotalSeconds < 8) return;
+                feed.Stop();
+                Shoot(dialog, shot);
+                dialog.Close();
+            };
+            feed.Start();
+            Gui.TestDriver();
+            feed.Dispose();
+            return seen;
+        }
+
+        var works = RunTest(true, "16-driver-test");
+        Check(works.StartsWith("It works") && works.Contains("Fast moves: 2.00x"), "the test shows what the driver does: " + works);
+        var ignored = RunTest(false, "17-driver-test-ignored");
+        Check(ignored.Contains("isn't changing this mouse"), "the test notices a mouse the driver ignores: " + ignored);
+        Wait(1300);
+        Check(!DriverConfig.GetActive().defaultDeviceConfig.setExtraInfo, "the driver goes back to normal afterwards");
+        Same("Aim", DriverProfile(), "with the same profile");
+
+        Gui.TurnOff();
+        Gui.TestDriver();
+        Same(0, Application.OpenForms.OfType<AppDialog>().Count(), "no test while acceleration is off");
+        Gui.TurnOn();
     }
 
     private static void Search()
