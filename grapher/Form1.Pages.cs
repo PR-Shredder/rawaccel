@@ -173,7 +173,7 @@ namespace grapher
         {
             // Wait for unapplied changes to be applied or discarded, and for open questions to be answered.
             // Off means off: the rule runs once acceleration is turned on again.
-            if (AccelGUI.IsDirty || !CanFocus || AccelGUI.Status == DriverStatus.Off) return;
+            if (!CanFocus || AccelGUI.Status == DriverStatus.Off || AccelGUI.IsDirty) return;
 
             var running = new HashSet<string>();
             if (AccelGUI.Rules.Enabled && AccelGUI.Rules.Rules.Count > 0)

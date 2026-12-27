@@ -59,6 +59,8 @@ namespace grapher
             ButtonTimer.Interval = ButtonTimerInterval;
 
             ChartRefresh = SetupChartTimer();
+            // Nothing is visible while minimized, so nothing is drawn.
+            AccelForm.SizeChanged += (s, e) => ChartRefresh.Enabled = AccelForm.WindowState != FormWindowState.Minimized;
 
             UpdateShownActiveValues(Settings.UserProfile);
             UpdateGraph();
@@ -206,8 +208,8 @@ namespace grapher
 
         private void OnChartTimerTick(object sender, EventArgs e)
         {
-            AccelCharts.DrawLastMovement();
             MouseWatcher.UpdateLastMove();
+            AccelCharts.DrawLastMovement();
         }
 
         private void DeviceMenuItemClick(object sender, EventArgs e)

@@ -13,7 +13,6 @@ namespace grapher.Models.Calculations
             AccelPoints = new SortedDictionary<double, double>();
             VelocityPoints = new SortedDictionary<double, double>();
             GainPoints = new SortedDictionary<double, double>();
-            OutVelocityToPoints = new Dictionary<double, (double, double, double)>();
             LogToIndex = new int[701];
         }
 
@@ -37,8 +36,6 @@ namespace grapher.Models.Calculations
 
         public int[] LogToIndex { get; }
 
-        public Dictionary<double, (double, double, double)> OutVelocityToPoints { get; }
-
         #endregion Properties
 
         #region Methods
@@ -48,24 +45,13 @@ namespace grapher.Models.Calculations
             AccelPoints.Clear();
             VelocityPoints.Clear();
             GainPoints.Clear();
-            OutVelocityToPoints.Clear();
             Array.Clear(LogToIndex, 0, LogToIndex.Length);
         }
 
         public (double, double, double) FindPointValuesFromOut(double outVelocityValue)
         {
-            if (OutVelocityToPoints.TryGetValue(outVelocityValue, out var values))
-            {
-                return values;
-            }
-            else
-            {
-                var velIdx = GetVelocityIndex(outVelocityValue);
-
-                values = (VelocityPoints.ElementAt(velIdx).Key, AccelPoints.ElementAt(velIdx).Value, GainPoints.ElementAt(velIdx).Value);
-                OutVelocityToPoints.Add(outVelocityValue, values);
-                return values;
-            }
+            var velIdx = GetVelocityIndex(outVelocityValue);
+            return (VelocityPoints.ElementAt(velIdx).Key, AccelPoints.ElementAt(velIdx).Value, GainPoints.ElementAt(velIdx).Value);
         }
 
         public (double, double, double) ValuesAtIndex(int index)

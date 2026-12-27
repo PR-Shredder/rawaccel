@@ -53,6 +53,7 @@ static class UiTests
             Run("on and off", OnOff);
             Run("mouse settings", MouseSettings);
             Run("driver test", TestDriver);
+            Run("idle", Idle);
             Run("search", Search);
             Run("themes", Themes);
             Run("window sizes", Sizes);
@@ -577,6 +578,35 @@ static class UiTests
         Gui.TestDriver();
         Same(0, Application.OpenForms.OfType<AppDialog>().Count(), "no test while acceleration is off");
         Gui.TurnOn();
+    }
+
+    private static void Idle()
+    {
+        Call("SelectPage", 0);
+        var chart = Get<System.Windows.Forms.DataVisualization.Charting.Chart>("AccelerationChart");
+        var undrawn = typeof(grapher.Models.Mouse.MouseWatcher).GetProperty("Undrawn", All);
+        void Move(double x) => undrawn.SetValue(Gui.MouseWatcher, (ValueTuple<double, double, double>?)(x, 0d, 1d));
+
+        Move(5);
+        Wait(100);
+        var first = chart.Series[1].Points[0].XValue;
+        Move(50);
+        Wait(100);
+        Check(chart.Series[1].Points[0].XValue > first, "the dot follows the mouse");
+
+        var redraws = 0;
+        InvalidateEventHandler count = (s, e) => redraws++;
+        chart.Invalidated += count;
+        Wait(500);
+        chart.Invalidated -= count;
+        Same(0, redraws, "the chart isn't redrawn while the mouse is still");
+
+        app.WindowState = FormWindowState.Minimized;
+        Move(5);
+        Wait(200);
+        app.WindowState = FormWindowState.Normal;
+        Wait(200);
+        Same(first, chart.Series[1].Points[0].XValue, "the dot catches up after being minimized");
     }
 
     private static void Search()

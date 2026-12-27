@@ -66,7 +66,7 @@ jobs:
           msbuild rawaccel.sln "/t:grapher" /p:Configuration=Release /p:Platform=x64 /m
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $csc = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find "MSBuild\**\Bin\Roslyn\csc.exe" | Select-Object -First 1
-          & $csc /nologo /platform:x64 /out:x64\Release\ui-tests.exe /r:x64\Release\rawaccel.exe /r:x64\Release\wrapper.dll /r:x64\Release\Newtonsoft.Json.dll ui-tests\UiTests.cs
+          & $csc /nologo /platform:x64 /out:x64\Release\ui-tests.exe /r:x64\Release\rawaccel.exe /r:x64\Release\wrapper.dll /r:x64\Release\Newtonsoft.Json.dll /r:System.Windows.Forms.DataVisualization.dll ui-tests\UiTests.cs
           exit $LASTEXITCODE
 
       - name: Run

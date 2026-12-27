@@ -695,6 +695,7 @@ namespace grapher.Models.Mouse
 
             LastMoveDisplayFormat = Constants.MouseMoveDefaultFormat;
             LastMoveNormalized = false;
+            Display.Text = string.Format(LastMoveDisplayFormat, 0, 0);
 
             RAWINPUTDEVICE device = new RAWINPUTDEVICE();
             device.WindowHandle = ContainingForm.Handle;
@@ -725,6 +726,9 @@ namespace grapher.Models.Mouse
 
         private Stopwatch Stopwatch { get; }
 
+        /// <summary>The latest move, until it is drawn. A mouse sends up to 8000 a second, and only the last one shows.</summary>
+        private (double x, double y, double ms)? Undrawn { get; set; }
+
         private string LastMoveDisplayFormat { get; set; }
 
         private bool LastMoveNormalized { get; set; }
@@ -748,17 +752,24 @@ namespace grapher.Models.Mouse
 
         public void UpdateLastMove()
         {
+            if (!(Undrawn is ValueTuple<double, double, double> move)) return;
+            Undrawn = null;
+
+            AccelCharts.MakeDots(move.Item1, move.Item2, move.Item3);
             MouseData.Get(out var x, out var y);
             Display.Text = string.Format(LastMoveDisplayFormat, x, y);
         }
 
+        private static readonly int RawInputSize = Marshal.SizeOf(typeof(RawInput));
+        private static readonly int RawInputHeaderSize = Marshal.SizeOf(typeof(RAWINPUTHEADER));
+
         public void ReadMouseMove(Message message)
         {
             RawInput rawInput;
-            int size = Marshal.SizeOf(typeof(RawInput));
-            _ = GetRawInputData(message.LParam, RawInputCommand.Input, out rawInput, ref size, Marshal.SizeOf(typeof(RAWINPUTHEADER)));
+            int size = RawInputSize;
+            _ = GetRawInputData(message.LParam, RawInputCommand.Input, out rawInput, ref size, RawInputHeaderSize);
 
-            bool relative = !rawInput.Data.Mouse.Flags.HasFlag(RawMouseFlags.MoveAbsolute);
+            bool relative = (rawInput.Data.Mouse.Flags & RawMouseFlags.MoveAbsolute) == 0;
 
             // Moves made by software have no device and never pass through the driver.
             if (relative && rawInput.Header.Device != IntPtr.Zero &&
@@ -815,7 +826,7 @@ namespace grapher.Models.Mouse
                 }
 
                 MouseData.Set(rawInput.Data.Mouse.LastX, rawInput.Data.Mouse.LastY);
-                AccelCharts.MakeDots(x, y, time);
+                Undrawn = (x, y, time);
                 RelativeMove?.Invoke(x, y);
             }
 

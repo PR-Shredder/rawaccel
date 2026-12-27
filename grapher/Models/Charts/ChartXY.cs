@@ -171,14 +171,17 @@ namespace grapher
         {
             if (chart.Visible)
             {
-                pointOne.Get(out var x, out var y);
-                chart.Series[1].Points.DataBindXY(x, y);
-                if (pointTwo != null)
-                {
-                    pointTwo.Get(out x, out y);
-                    chart.Series[3].Points.DataBindXY(x, y);
-                }
+                DrawPoint(chart.Series[1], pointOne);
+                if (pointTwo != null) DrawPoint(chart.Series[3], pointTwo);
             }
+        }
+
+        private static void DrawPoint(Series series, PointData point)
+        {
+            point.Get(out var x, out var y);
+            // Setting a point redraws the whole chart, so leave a dot that is already in place alone.
+            if (series.Points.Count == 1 && series.Points[0].XValue == x[0] && series.Points[0].YValues[0] == y[0]) return;
+            series.Points.DataBindXY(x, y);
         }
 
         public static void SetLogarithmic(Chart chart)
