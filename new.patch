@@ -1,0 +1,191 @@
+diff --git a/grapher/Form1.Pages.cs b/grapher/Form1.Pages.cs
+index 8a4af65..59fd6ff 100644
+--- a/grapher/Form1.Pages.cs
++++ b/grapher/Form1.Pages.cs
+@@ -173,7 +173,7 @@ namespace grapher
+         {
+             // Wait for unapplied changes to be applied or discarded, and for open questions to be answered.
+             // Off means off: the rule runs once acceleration is turned on again.
+-            if (AccelGUI.IsDirty || !CanFocus || AccelGUI.Status == DriverStatus.Off) return;
++            if (!CanFocus || AccelGUI.Status == DriverStatus.Off || AccelGUI.IsDirty) return;
+ 
+             var running = new HashSet<string>();
+             if (AccelGUI.Rules.Enabled && AccelGUI.Rules.Rules.Count > 0)
+diff --git a/grapher/Form1.Shell.cs b/grapher/Form1.Shell.cs
+index 0b7f3e4..77c2aa8 100644
+--- a/grapher/Form1.Shell.cs
++++ b/grapher/Form1.Shell.cs
+@@ -106,7 +106,11 @@ namespace grapher
+ 
+             // Every shell control exists now, so style them once; RefreshShell keeps the colors up to date.
+             Theme.Apply(this);
+-            SizeChanged += (s, e) => AdaptToWidth();
++            SizeChanged += (s, e) =>
++            {
++                DirtyTimer.Enabled = WindowState != FormWindowState.Minimized;
++                AdaptToWidth();
++            };
+             AccelGUI.Settings.DriverFailed += message => BeginInvoke((Action)(() => AccelGUI.DriverRefused(message)));
+             DirtyTimer.Tick += (s, e) => RefreshStatus();
+             DirtyTimer.Start();
+diff --git a/grapher/Models/AccelGUI.cs b/grapher/Models/AccelGUI.cs
+index 43876ca..f80577c 100644
+--- a/grapher/Models/AccelGUI.cs
++++ b/grapher/Models/AccelGUI.cs
+@@ -59,6 +59,8 @@ namespace grapher
+             ButtonTimer.Interval = ButtonTimerInterval;
+ 
+             ChartRefresh = SetupChartTimer();
++            // Nothing is visible while minimized, so nothing is drawn.
++            AccelForm.SizeChanged += (s, e) => ChartRefresh.Enabled = AccelForm.WindowState != FormWindowState.Minimized;
+ 
+             UpdateShownActiveValues(Settings.UserProfile);
+             UpdateGraph();
+@@ -206,8 +208,8 @@ namespace grapher
+ 
+         private void OnChartTimerTick(object sender, EventArgs e)
+         {
+-            AccelCharts.DrawLastMovement();
+             MouseWatcher.UpdateLastMove();
++            AccelCharts.DrawLastMovement();
+         }
+ 
+         private void DeviceMenuItemClick(object sender, EventArgs e)
+diff --git a/grapher/Models/Calculations/AccelChartData.cs b/grapher/Models/Calculations/AccelChartData.cs
+index 71ee927..d10ffe3 100644
+--- a/grapher/Models/Calculations/AccelChartData.cs
++++ b/grapher/Models/Calculations/AccelChartData.cs
+@@ -13,7 +13,6 @@ namespace grapher.Models.Calculations
+             AccelPoints = new SortedDictionary<double, double>();
+             VelocityPoints = new SortedDictionary<double, double>();
+             GainPoints = new SortedDictionary<double, double>();
+-            OutVelocityToPoints = new Dictionary<double, (double, double, double)>();
+             LogToIndex = new int[701];
+         }
+ 
+@@ -37,8 +36,6 @@ namespace grapher.Models.Calculations
+ 
+         public int[] LogToIndex { get; }
+ 
+-        public Dictionary<double, (double, double, double)> OutVelocityToPoints { get; }
+-
+         #endregion Properties
+ 
+         #region Methods
+@@ -48,24 +45,13 @@ namespace grapher.Models.Calculations
+             AccelPoints.Clear();
+             VelocityPoints.Clear();
+             GainPoints.Clear();
+-            OutVelocityToPoints.Clear();
+             Array.Clear(LogToIndex, 0, LogToIndex.Length);
+         }
+ 
+         public (double, double, double) FindPointValuesFromOut(double outVelocityValue)
+         {
+-            if (OutVelocityToPoints.TryGetValue(outVelocityValue, out var values))
+-            {
+-                return values;
+-            }
+-            else
+-            {
+-                var velIdx = GetVelocityIndex(outVelocityValue);
+-
+-                values = (VelocityPoints.ElementAt(velIdx).Key, AccelPoints.ElementAt(velIdx).Value, GainPoints.ElementAt(velIdx).Value);
+-                OutVelocityToPoints.Add(outVelocityValue, values);
+-                return values;
+-            }
++            var velIdx = GetVelocityIndex(outVelocityValue);
++            return (VelocityPoints.ElementAt(velIdx).Key, AccelPoints.ElementAt(velIdx).Value, GainPoints.ElementAt(velIdx).Value);
+         }
+ 
+         public (double, double, double) ValuesAtIndex(int index)
+diff --git a/grapher/Models/Charts/ChartXY.cs b/grapher/Models/Charts/ChartXY.cs
+index e25a066..456a92a 100644
+--- a/grapher/Models/Charts/ChartXY.cs
++++ b/grapher/Models/Charts/ChartXY.cs
+@@ -171,16 +171,19 @@ namespace grapher
+         {
+             if (chart.Visible)
+             {
+-                pointOne.Get(out var x, out var y);
+-                chart.Series[1].Points.DataBindXY(x, y);
+-                if (pointTwo != null)
+-                {
+-                    pointTwo.Get(out x, out y);
+-                    chart.Series[3].Points.DataBindXY(x, y);
+-                }
++                DrawPoint(chart.Series[1], pointOne);
++                if (pointTwo != null) DrawPoint(chart.Series[3], pointTwo);
+             }
+         }
+ 
++        private static void DrawPoint(Series series, PointData point)
++        {
++            point.Get(out var x, out var y);
++            // Setting a point redraws the whole chart, so leave a dot that is already in place alone.
++            if (series.Points.Count == 1 && series.Points[0].XValue == x[0] && series.Points[0].YValues[0] == y[0]) return;
++            series.Points.DataBindXY(x, y);
++        }
++
+         public static void SetLogarithmic(Chart chart)
+         {
+             /*
+diff --git a/grapher/Models/Mouse/MouseWatcher.cs b/grapher/Models/Mouse/MouseWatcher.cs
+index 7afc378..38b5a88 100644
+--- a/grapher/Models/Mouse/MouseWatcher.cs
++++ b/grapher/Models/Mouse/MouseWatcher.cs
+@@ -695,6 +695,7 @@ namespace grapher.Models.Mouse
+ 
+             LastMoveDisplayFormat = Constants.MouseMoveDefaultFormat;
+             LastMoveNormalized = false;
++            Display.Text = string.Format(LastMoveDisplayFormat, 0, 0);
+ 
+             RAWINPUTDEVICE device = new RAWINPUTDEVICE();
+             device.WindowHandle = ContainingForm.Handle;
+@@ -725,6 +726,9 @@ namespace grapher.Models.Mouse
+ 
+         private Stopwatch Stopwatch { get; }
+ 
++        /// <summary>The latest move, until it is drawn. A mouse sends up to 8000 a second, and only the last one shows.</summary>
++        private (double x, double y, double ms)? Undrawn { get; set; }
++
+         private string LastMoveDisplayFormat { get; set; }
+ 
+         private bool LastMoveNormalized { get; set; }
+@@ -748,17 +752,24 @@ namespace grapher.Models.Mouse
+ 
+         public void UpdateLastMove()
+         {
++            if (!(Undrawn is ValueTuple<double, double, double> move)) return;
++            Undrawn = null;
++
++            AccelCharts.MakeDots(move.Item1, move.Item2, move.Item3);
+             MouseData.Get(out var x, out var y);
+             Display.Text = string.Format(LastMoveDisplayFormat, x, y);
+         }
+ 
++        private static readonly int RawInputSize = Marshal.SizeOf(typeof(RawInput));
++        private static readonly int RawInputHeaderSize = Marshal.SizeOf(typeof(RAWINPUTHEADER));
++
+         public void ReadMouseMove(Message message)
+         {
+             RawInput rawInput;
+-            int size = Marshal.SizeOf(typeof(RawInput));
+-            _ = GetRawInputData(message.LParam, RawInputCommand.Input, out rawInput, ref size, Marshal.SizeOf(typeof(RAWINPUTHEADER)));
++            int size = RawInputSize;
++            _ = GetRawInputData(message.LParam, RawInputCommand.Input, out rawInput, ref size, RawInputHeaderSize);
+ 
+-            bool relative = !rawInput.Data.Mouse.Flags.HasFlag(RawMouseFlags.MoveAbsolute);
++            bool relative = (rawInput.Data.Mouse.Flags & RawMouseFlags.MoveAbsolute) == 0;
+ 
+             // Moves made by software have no device and never pass through the driver.
+             if (relative && rawInput.Header.Device != IntPtr.Zero &&
+@@ -815,7 +826,7 @@ namespace grapher.Models.Mouse
+                 }
+ 
+                 MouseData.Set(rawInput.Data.Mouse.LastX, rawInput.Data.Mouse.LastY);
+-                AccelCharts.MakeDots(x, y, time);
++                Undrawn = (x, y, time);
+                 RelativeMove?.Invoke(x, y);
+             }
+ 

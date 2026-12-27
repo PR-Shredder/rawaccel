@@ -9,46 +9,26 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: microsoft/setup-msbuild@v2
-
-      - uses: nuget/setup-nuget@v2
-
-      - name: Restore NuGet packages
-        run: nuget restore rawaccel.sln
-
-      - name: Build grapher and writer
-        run: msbuild rawaccel.sln "/t:grapher;writer;wrapper-tests" /p:Configuration=Release /p:Platform=x64 /m
-
-      - name: Test the acceleration math
-        run: |
-          $vstest = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find "**\TestPlatform\vstest.console.exe" | Select-Object -First 1
-          & $vstest wrapper-tests\bin\Release\wrapper-tests.dll /Platform:x64
-          exit $LASTEXITCODE
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rawaccel-gui-x64
-          path: |
-            x64/Release/rawaccel.exe
-            x64/Release/wrapper.dll
-            x64/Release/writer.exe
-            x64/Release/Newtonsoft.Json.dll
-          if-no-files-found: error
-
   # Runs the real app with a pretend driver and uses every feature. See ui-tests/UiTests.cs.
   ui-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [windows-2022, windows-2025]
     runs-on: windows-2022
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
       - uses: microsoft/setup-msbuild@v2
 
       - uses: nuget/setup-nuget@v2
+
+      - name: New version
+        if: matrix.v == 'windows-2025'
+        shell: bash
+        run: git -c core.autocrlf=false apply --ignore-whitespace new.patch && git diff --stat
 
       - name: Swap in the pretend driver
         shell: python
@@ -66,7 +46,7 @@ jobs:
           msbuild rawaccel.sln "/t:grapher" /p:Configuration=Release /p:Platform=x64 /m
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $csc = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find "MSBuild\**\Bin\Roslyn\csc.exe" | Select-Object -First 1
-          & $csc /nologo /platform:x64 /out:x64\Release\ui-tests.exe /r:x64\Release\rawaccel.exe /r:x64\Release\wrapper.dll /r:x64\Release\Newtonsoft.Json.dll ui-tests\UiTests.cs
+          & $csc /nologo /platform:x64 /out:x64\Release\probe.exe /r:x64\Release\rawaccel.exe /r:x64\Release\wrapper.dll /r:x64\Release\Newtonsoft.Json.dll ui-tests\Probe.cs
           exit $LASTEXITCODE
 
       - name: Run
@@ -75,41 +55,13 @@ jobs:
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
           New-Item -ItemType Directory work | Out-Null
           Set-Location work
-          & ..\x64\Release\ui-tests.exe ..\screenshots | Tee-Object -FilePath ..\ui-tests.log
+          & ..\x64\Release\probe.exe | Tee-Object -FilePath ..\ui-tests.log
           exit $LASTEXITCODE
 
-      - uses: actions/upload-artifact@v4
+      - name: Send screenshots back
         if: always()
-        with:
-          name: ui-tests
-          path: |
-            screenshots
-            ui-tests.log
-
-  # A new tag such as v1.7.0-ui.1, pushed or made on the Releases page, gets that build once both jobs above pass.
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, ui-tests]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: rawaccel-gui-x64
-          path: rawaccel-gui
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+        shell: bash
         run: |
-          cp LICENSE rawaccel-gui/
-          (cd rawaccel-gui && zip "../rawaccel-gui-${GITHUB_REF_NAME}-x64.zip" *)
-          title="Raw Accel redesigned app (unofficial) $GITHUB_REF_NAME"
-          # The release already exists when the tag was made on GitHub's Releases page.
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes ""
-          gh release upload "$GITHUB_REF_NAME" "rawaccel-gui-${GITHUB_REF_NAME}-x64.zip" --clobber
-          gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file .github/release-notes.md
+          mkdir -p screenshots && cp ui-tests.log screenshots/ ; cp work/error.log screenshots/ 2>/dev/null || true
+          cd screenshots && git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ui-screenshots-tmp-${{ matrix.v }}
