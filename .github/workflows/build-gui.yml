@@ -86,9 +86,10 @@ jobs:
             screenshots
             ui-tests.log
 
-  # A new tag such as v1.7.0-ui.1, pushed or made on the Releases page, gets that build once both jobs above pass.
+  # Once both jobs above pass, publishes the version in .github/release-version as a pre-release, unless it exists.
+  # A new tag such as v1.7.0-ui.1, pushed or made on the Releases page, gets its build too.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/themes-and-ui')
     needs: [build, ui-tests]
     runs-on: ubuntu-latest
     permissions:
@@ -106,10 +107,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            tag=$(cat .github/release-version)
+            if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already released"; exit 0; fi
+          fi
+
           cp LICENSE rawaccel-gui/
-          (cd rawaccel-gui && zip "../rawaccel-gui-${GITHUB_REF_NAME}-x64.zip" *)
-          title="Raw Accel redesigned app (unofficial) $GITHUB_REF_NAME"
+          zip="rawaccel-gui-$tag-x64.zip"
+          (cd rawaccel-gui && zip "../$zip" *)
+          title="Raw Accel redesigned app (unofficial) $tag"
+
           # The release already exists when the tag was made on GitHub's Releases page.
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes ""
-          gh release upload "$GITHUB_REF_NAME" "rawaccel-gui-${GITHUB_REF_NAME}-x64.zip" --clobber
-          gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file .github/release-notes.md
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$zip" --clobber
+            gh release edit "$tag" --title "$title" --notes-file .github/release-notes.md
+          else
+            gh release create "$tag" "$zip" --target "$GITHUB_SHA" --prerelease --title "$title" --notes-file .github/release-notes.md
+          fi
